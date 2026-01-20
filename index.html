@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🚗 RC Car Control</title>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .container {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      padding: 40px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      text-align: center;
+      max-width: 500px;
+      width: 100%;
+    }
+    h1 { margin-bottom: 10px; font-size: 2.5em; }
+    .status {
+      background: rgba(0,0,0,0.3);
+      padding: 20px;
+      border-radius: 10px;
+      margin: 20px 0;
+    }
+    .speed-display {
+      font-size: 3em;
+      font-weight: bold;
+      margin: 10px 0;
+    }
+    .controls { margin: 30px 0; }
+    button {
+      background: rgba(255,255,255,0.2);
+      border: 2px solid white;
+      color: white;
+      padding: 15px 30px;
+      margin: 5px;
+      border-radius: 10px;
+      font-size: 1.2em;
+      cursor: pointer;
+      transition: all 0.3s;
+      min-width: 150px;
+    }
+    button:hover {
+      background: rgba(255,255,255,0.4);
+      transform: scale(1.05);
+    }
+    button:active {
+      transform: scale(0.95);
+    }
+    .slider-container {
+      margin: 30px 0;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 8px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.3);
+      outline: none;
+      -webkit-appearance: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      background: white;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 25px;
+      height: 25px;
+      border-radius: 50%;
+      background: white;
+      cursor: pointer;
+      border: none;
+    }
+    .direction {
+      font-size: 1.2em;
+      margin-top: 10px;
+    }
+    .online {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      background: #00ff00;
+      border-radius: 50%;
+      margin-right: 8px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🚗 RC Car Control</h1>
+    <p><span class="online"></span>Online</p>
+    
+    <div class="status">
+      <div class="speed-display" id="speedDisplay">0</div>
+      <div class="direction" id="direction">FERMO</div>
+    </div>
+    
+    <div class="controls">
+      <button onclick="setSpeed(255)">⬆️ AVANTI MAX</button><br>
+      <button onclick="setSpeed(150)">⬆ Avanti</button><br>
+      <button onclick="setSpeed(0)">■ STOP</button><br>
+      <button onclick="setSpeed(-150)">⬇ Indietro</button><br>
+      <button onclick="setSpeed(-255)">⬇️ INDIETRO MAX</button>
+    </div>
+    
+    <div class="slider-container">
+      <p>Controllo Manuale:</p>
+      <input type="range" id="slider" min="-255" max="255" value="0" 
+             oninput="setSpeed(this.value)">
+    </div>
+    
+    <p style="margin-top: 30px; font-size: 0.9em; opacity: 0.7;">
+      Tastiera: ⬆️ Avanti | ⬇️ Indietro | Spazio Stop
+    </p>
+  </div>
+  
+  <script>
+    // ⚙️ CONFIGURAZIONE FIREBASE - SOSTITUISCI CON I TUOI DATI!
+    const firebaseConfig = {
+      apiKey: "AIzaSyBQyDCarjT5rPlq3BUKWUYLP15_S-Mrop4",                              // ← CAMBIA QUI
+      authDomain: "rc-car-8d14d.firebaseapp.com",          // ← CAMBIA QUI
+      databaseURL: "https://rc-car-8d14d-default-rtdb.europe-west1.firebasedatabase.app",  // ← CAMBIA QUI
+      projectId: "rc-car-8d14d",                           // ← CAMBIA QUI
+      storageBucket: "rc-car-8d14d.firebasestorage.app",           // ← CAMBIA QUI
+      messagingSenderId: "772027575100",                        // ← CAMBIA QUI
+      appId: "1:772027575100:web:3fac6e42b5b9fa123f4c39"                        // ← CAMBIA QUI
+    };
+    
+    // Inizializza Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    
+    // Funzione per impostare velocità
+    function setSpeed(value) {
+      const speed = parseInt(value);
+      db.ref('/motor/speed').set(speed);
+      updateDisplay(speed);
+    }
+    
+    // Aggiorna display
+    function updateDisplay(speed) {
+      document.getElementById('speedDisplay').textContent = speed;
+      document.getElementById('slider').value = speed;
+      
+      let direction = 'FERMO';
+      if (speed > 0) direction = '⬆️ AVANTI';
+      else if (speed < 0) direction = '⬇️ INDIETRO';
+      
+      document.getElementById('direction').textContent = direction;
+    }
+    
+    // Ascolta cambiamenti in tempo reale
+    db.ref('/motor/current_speed').on('value', (snapshot) => {
+      const speed = snapshot.val() || 0;
+      updateDisplay(speed);
+    });
+    
+    // Controllo da tastiera
+    document.addEventListener('keydown', (e) => {
+      switch(e.key) {
+        case 'ArrowUp': 
+        case 'w': 
+        case 'W':
+          setSpeed(255); 
+          break;
+        case 'ArrowDown': 
+        case 's': 
+        case 'S':
+          setSpeed(-255); 
+          break;
+        case ' ':
+          e.preventDefault(); // Evita scroll pagina
+          setSpeed(0); 
+          break;
+      }
+    });
+    
+    // Mostra stato connessione
+    db.ref('.info/connected').on('value', (snapshot) => {
+      if (snapshot.val() === true) {
+        console.log('✅ Connesso a Firebase');
+      } else {
+        console.log('❌ Disconnesso da Firebase');
+      }
+    });
+  </script>
+</body>
+</html>
